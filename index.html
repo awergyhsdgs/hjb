@@ -219,12 +219,12 @@ function rgba(hex, a) { const c = hexToRgb(hex); return 'rgba(' + c[0] + ',' + c
    ============================================================ */
 const T = {
   galaxyStart: 3.0,
-  morphStart: 5.2,
-  morphDur: 3.1,
-  ribbonStart: 7.5,
-  starIn: 8.9,
-  lightsIn: 9.1,
-  titleIn: 9.9,
+  morphStart: 5.7,
+  morphDur: 2.5,
+  ribbonStart: 7.4,
+  starIn: 8.5,
+  lightsIn: 8.7,
+  titleIn: 9.5,
   codeFade: [13.2, 14.6],
   msgIn: 14.3,
   textIn: 16.6,
@@ -331,7 +331,7 @@ let theme = THEMES.ice;
 let bg = null, forest = null, auroraStrips = [];
 let stars = [], groundSparkles = [], textPts = [], flakes = [];
 let foliage = [], lights = [], glints = [], ribbons = [];
-let galStreaks = [], galSparks = [], galBokeh = [];
+let galStreaks = [], galSparks = [], galBokeh = [], wingPts = [];
 
 let clock = 0, paused = false, lastTs = 0;
 let autoRotate = true, yawOffset = 0, pitchOffset = 0, zoomUser = 1;
@@ -405,6 +405,8 @@ function initParticles() {
     const size = 0.85 + Math.pow(rr(), 2.2) * 2.8;
     const a = 0.28 + Math.pow(rr(), 1.3) * 0.6;
     const dot = rr() < 0.62;
+    const side = rr() < 0.5 ? -1 : 1;
+    const gt = rr() < 0.74 ? (side < 0 ? 4 : 2) : 0;
     const gr = 62 + 430 * Math.pow(rr(), 0.72);
     const arm = Math.floor(rr() * 3);
     const gang = gr * 0.019 + arm * (TAU / 3) + (rr() - 0.5) * 0.8;
@@ -412,8 +414,8 @@ function initParticles() {
     foliage.push({
       x: Math.cos(ang) * r, y: y + (rr() - 0.5) * 5, z: Math.sin(ang) * r,
       c, size, a, tw: rr() * TAU, tws: 0.5 + rr() * 1.9,
-      delay: clamp((1 - hF) * 0.45 + rr() * 0.5, 0, 0.95),
-      gr, gang, gspin, gy: (rr() - 0.5) * 16, ox: 0, oy: 0, dot,
+      delay: clamp((1 - hF) * 0.28 + rr() * 0.34, 0, 0.62),
+      gr, gang, gspin, gy: (rr() - 0.5) * 16, ox: 0, oy: 0, dot, side, gt,
     });
   }
   const NI = Math.round(700 * density);
@@ -425,6 +427,8 @@ function initParticles() {
     const c = rr() < 0.55 ? 4 : 1;
     const size = 0.7 + Math.pow(rr(), 2) * 1.8;
     const a = 0.14 + rr() * 0.3;
+    const side = rr() < 0.5 ? -1 : 1;
+    const gt = rr() < 0.62 ? (side < 0 ? 4 : 2) : 0;
     const gr = 50 + 420 * Math.pow(rr(), 0.72);
     const arm = Math.floor(rr() * 2);
     const gang = gr * 0.019 + arm * (TAU / 2) + (rr() - 0.5) * 0.9;
@@ -432,8 +436,8 @@ function initParticles() {
     foliage.push({
       x: Math.cos(ang) * r, y: y + (rr() - 0.5) * 4, z: Math.sin(ang) * r,
       c, size, a, tw: rr() * TAU, tws: 0.4 + rr() * 1.4,
-      delay: clamp((1 - hF) * 0.45 + rr() * 0.5, 0, 0.95),
-      gr, gang, gspin, gy: (rr() - 0.5) * 14, ox: 0, oy: 0, dot: true,
+      delay: clamp((1 - hF) * 0.28 + rr() * 0.34, 0, 0.62),
+      gr, gang, gspin, gy: (rr() - 0.5) * 14, ox: 0, oy: 0, dot: true, side, gt,
     });
   }
 
@@ -490,8 +494,8 @@ function initGalaxyFX() {
       spin: (rr() - 0.5) * 0.36,
       r0f: 0.05 + rr() * 0.14,
       r1f: 0.55 + Math.pow(rr(), 0.75) * 0.9,
-      birth: 2.95 + Math.pow(rr(), 0.8) * 1.6,
-      dur: 1.0 + rr() * 1.15,
+      birth: 2.95 + Math.pow(rr(), 0.8) * 1.12,
+      dur: 0.95 + rr() * 1.0,
       w: 0.9 + rr() * 1.5,
       tilt: 0.62 + rr() * 0.3,
       warm: rr() < 0.16,
@@ -513,6 +517,26 @@ function initGalaxyFX() {
     galBokeh.push({
       nx: rr(), ny: 0.06 + rr() * 0.68, d: 80 + rr() * 120,
       a: 0.045 + rr() * 0.08, ph: rr() * TAU, warm: rr() < 0.2,
+    });
+  }
+}
+
+/* 双色蝶翼云：左紫右青两团旋转粒子（屏幕空间，仅存在于开场） */
+function initWings() {
+  const rr = mulberry32(777123);
+  wingPts = [];
+  const n = Math.round(1700 * clamp(density, 0.55, 1.1));
+  for (let i = 0; i < n; i++) {
+    wingPts.push({
+      side: i % 2 === 0 ? -1 : 1,
+      r: Math.sqrt(rr()) * 0.98 + 0.02,
+      a: rr() * TAU,
+      spin: 0.5 + rr() * 0.45,
+      size: 2.2 + Math.pow(rr(), 1.6) * 3.4,
+      a0: 0.35 + rr() * 0.6,
+      ph: rr() * TAU,
+      tws: 1.0 + rr() * 2.2,
+      big: rr() < 0.045,
     });
   }
 }
@@ -822,8 +846,8 @@ function treePoint(p, t, out) {
   if (t >= start + T.morphDur) { out.x = p.x; out.y = p.y; out.z = p.z; return; }
   const gr = p.gr * galaxyScale;
   const ga = p.gang + t * p.gspin;
-  const gx = Math.cos(ga) * gr;
   const gzr = Math.sin(ga) * gr;
+  const gx = Math.cos(ga) * gr;
   const gy = p.gy - gzr * 0.42 + Math.sin(gr * 0.03 - t * 1.7) * 9;
   const gz = gzr * 0.92;
   if (t <= start) { out.x = gx; out.y = gy; out.z = gz; return; }
@@ -849,7 +873,7 @@ function repel(p, X, Y, k) {
 
 /* 开场高光层：中心核光、放射光丝、闪烁星、前景光斑 */
 function drawGalaxyFX(t) {
-  const amt = smoothstep(2.9, 3.55, t) * (1 - smoothstep(4.95, 5.95, t));
+  const amt = smoothstep(2.9, 3.55, t) * (1 - smoothstep(4.15, 5.1, t));
   if (amt <= 0.01) return;
   const camK = focal / camDist;
   const galPx = 430 * galaxyScale * camK * 1.05;
@@ -922,8 +946,38 @@ function drawGalaxyFX(t) {
   ctx.globalAlpha = 1;
 }
 
+/* 左紫右青的双翼粒子云（4.05s 出现，5.6s 后淡出交给树） */
+function drawWings(t) {
+  const amt = smoothstep(4.05, 4.8, t) * (1 - smoothstep(5.55, 6.45, t));
+  if (amt <= 0.01 || !wingPts.length) return;
+  ctx.globalCompositeOperation = 'lighter';
+  const k = Math.min(W, H * 1.78) / 1280;
+  const wx = W * 0.17, wy = H * 0.02;
+  const rx = W * 0.15, ry = H * 0.215;
+  for (const p of wingPts) {
+    const u = p.a + t * p.spin * (0.55 + 0.45 * (1 - p.r)) + t * 0.15;
+    const lx = Math.cos(u) * p.r, ly = Math.sin(u) * p.r;
+    const ang = -0.6 * p.side;
+    const cs = Math.cos(ang), sn = Math.sin(ang);
+    const X = cx + p.side * wx + (lx * rx * cs - ly * ry * sn);
+    const Y = cyc + wy + (lx * rx * sn + ly * ry * cs);
+    const tw = 0.55 + 0.45 * Math.sin(t * p.tws + p.ph);
+    const a = p.a0 * amt * tw;
+    if (a <= 0.02) continue;
+    ctx.globalAlpha = Math.min(1, a);
+    if (p.big) {
+      const dd = p.size * 9 * k * (0.8 + 0.3 * tw);
+      ctx.drawImage(FlareStar, X - dd / 2, Y - dd / 2, dd, dd);
+    } else {
+      const dd = p.size * 3.4 * k;
+      ctx.drawImage(Sprites[p.side > 0 ? 2 : 4], X - dd / 2, Y - dd / 2, dd, dd);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawGalaxyArcs(t) {
-  const amt = smoothstep(2.9, 3.7, t) * (1 - smoothstep(5.3, 7.2, t));
+  const amt = smoothstep(2.9, 3.7, t) * (1 - smoothstep(4.7, 5.75, t));
   if (amt <= 0.01) return;
   ctx.globalCompositeOperation = 'lighter';
   const rings = [
@@ -1007,7 +1061,9 @@ function drawTree(t, dt) {
       ctx.fillRect(sx - w / 2, sy - w / 2, w, w);
     } else {
       const d = Math.max(1.6, p.size * PR.s * 2.6);
-      ctx.drawImage(Sprites[p.c], sx - d / 2, sy - d / 2, d, d);
+      const eCol = clamp((t - (T.morphStart + p.delay)) / T.morphDur, 0, 1);
+      const spr = eCol > 0.55 || p.gt === undefined ? Sprites[p.c] : Sprites[p.gt];
+      ctx.drawImage(spr, sx - d / 2, sy - d / 2, d, d);
     }
   }
 }
@@ -1134,6 +1190,9 @@ const BURSTS = [
   { t: 3.18, x: 0.80, y: 0.235, n: 45, c: 0, seed: 223, s: 0.52 },
   { t: 3.55, x: 0.885, y: 0.50, n: 40, c: 1, seed: 227, s: 0.46 },
   { t: 3.95, x: 0.115, y: 0.53, n: 40, c: 0, seed: 229, s: 0.50 },
+  { t: 4.55, x: 0.82, y: 0.27, n: 40, c: 3, seed: 233, s: 0.42 },
+  { t: 5.15, x: 0.15, y: 0.30, n: 40, c: 3, seed: 239, s: 0.38 },
+  { t: 5.80, x: 0.86, y: 0.30, n: 40, c: 3, seed: 241, s: 0.36 },
   { t: 9.2, x: 0.24, y: 0.31, n: 90, c: 3, seed: 11 },
   { t: 9.35, x: 0.70, y: 0.30, n: 95, c: 3, seed: 23 },
   { t: 10.5, x: 0.94, y: 0.34, n: 55, c: 1, seed: 37 },
@@ -1223,81 +1282,196 @@ function drawTextPoints(t) {
 }
 
 /* ============================================================
-   intro comet
+   intro: 流星飞入 → 画出爱心 → 爆散（参考视频开场）
    ============================================================ */
-function drawComet(t) {
-  if (t > 3.25) return;
-  const prog = easeOut(clamp(t / 2.6, 0, 1));
-  const fade = 1 - smoothstep(2.55, 3.25, t);
-  if (prog <= 0 || fade <= 0) return;
-  const P = [[W * 0.06, H * 1.06], [W * 0.42, H * 0.93], [W * 0.62, H * 0.82], [W * 0.735, H * 0.575]];
+let heartDust = null;
+function initHeartDust() {
+  const rr = mulberry32(5201314);
+  heartDust = [];
+  for (let i = 0; i < 135; i++) {
+    let a = rr() * TAU;
+    if (i < 48) a = 0.22 + rr() * 1.2;   // 右侧上弧的密集亮粉
+    heartDust.push({
+      a, off: (rr() - 0.5) * 18, size: 1.6 + Math.pow(rr(), 2) * 3.2,
+      ph: rr() * TAU, tws: 1.5 + rr() * 2.5, big: rr() < 0.09,
+    });
+  }
+}
+function heartPoint(a, kH, hx, hy) {
+  const s = Math.sin(a), c = Math.cos(a);
+  return [
+    hx + 16 * s * s * s * kH,
+    hy - (13 * c - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * kH,
+  ];
+}
+function heartTangent(a, kH) {
+  return [
+    48 * Math.sin(a) * Math.sin(a) * Math.cos(a) * kH,
+    (13 * Math.sin(a) - 10 * Math.sin(2 * a) - 6 * Math.sin(3 * a) - 4 * Math.sin(4 * a)) * kH,
+  ];
+}
+
+function drawHeartIntro(t) {
+  if (t > 3.4) return;
+  const kH = Math.min(W * 0.0145, H * 0.022);
+  const hx = cx, hy = H * 0.42;
   const sc = clamp(H / 720, 0.7, 1.5);
-  const B = s => {
-    const u = 1 - s;
-    return [
-      u * u * u * P[0][0] + 3 * u * u * s * P[1][0] + 3 * u * s * s * P[2][0] + s * s * s * P[3][0],
-      u * u * u * P[0][1] + 3 * u * u * s * P[1][1] + 3 * u * s * s * P[2][1] + s * s * s * P[3][1],
-    ];
-  };
-  const Tan = s => {
-    const u = 1 - s;
-    return [
-      3 * u * u * (P[1][0] - P[0][0]) + 6 * u * s * (P[2][0] - P[1][0]) + 3 * s * s * (P[3][0] - P[2][0]),
-      3 * u * u * (P[1][1] - P[0][1]) + 6 * u * s * (P[2][1] - P[1][1]) + 3 * s * s * (P[3][1] - P[2][1]),
-    ];
-  };
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const offs = [0, 5, -5], cols = [theme.ribbon[0], theme.ribbon[1], '#ffffff'];
-  for (let k = 0; k < 3; k++) {
-    const off = offs[k] * sc;
-    const s0 = Math.max(0, prog - 0.58), s1 = prog;
-    const N = 24;
-    const arr = [];
-    for (let j = 0; j <= N; j++) {
-      const s = lerp(s0, s1, j / N);
-      const b = B(s), tn = Tan(s);
-      const tl = Math.hypot(tn[0], tn[1]) || 1;
-      const nx = -tn[1] / tl, ny = tn[0] / tl;
-      arr.push([b[0] + nx * off, b[1] + ny * off]);
-    }
-    const g = ctx.createLinearGradient(arr[0][0], arr[0][1], arr[N][0], arr[N][1]);
-    g.addColorStop(0, rgba(cols[k], 0));
-    g.addColorStop(0.7, rgba(cols[k], 0.45));
-    g.addColorStop(1, rgba(cols[k], 0.9));
-    ctx.beginPath();
-    ctx.moveTo(arr[0][0], arr[0][1]);
-    for (let j = 1; j <= N; j++) ctx.lineTo(arr[j][0], arr[j][1]);
-    ctx.globalAlpha = fade * (k === 0 ? 1 : 0.8);
-    ctx.strokeStyle = cols[k];
-    ctx.lineWidth = Math.max(1.6, 8.0 * sc) * (k === 0 ? 1 : 0.82);
-    ctx.globalAlpha = fade * 0.16;
-    ctx.stroke();
-    ctx.globalAlpha = fade * (k === 0 ? 0.9 : 0.6);
-    ctx.strokeStyle = g;
-    ctx.lineWidth = Math.max(0.9, 2.0 * sc) * (k === 0 ? 1.15 : 0.85);
-    ctx.stroke();
 
-    for (let j = 0; j < 22; j++) {
-      const f = (j + 0.5) / 22;
-      const s = lerp(s0, s1, f);
-      const b = B(s), tn = Tan(s);
-      const tl = Math.hypot(tn[0], tn[1]) || 1;
-      const nx = -tn[1] / tl, ny = tn[0] / tl;
-      const jit = Math.sin(j * 12.9898 + k * 4.1) * 5 * sc;
-      const x = b[0] + nx * (off + jit), y = b[1] + ny * (off + jit);
-      const tw = 0.5 + 0.5 * Math.sin(t * 8 + j * 2.3 + k);
-      ctx.globalAlpha = fade * Math.pow(f, 2.2) * 0.85 * tw;
-      const d = (2.0 + 1.9 * (j % 3)) * sc;
-      ctx.drawImage(Sprites[k === 2 ? 0 : 1 + k], x - d / 2, y - d / 2, d, d);
+  /* ---- 0–1.0s 流星飞入，停在爱心顶部凹陷处 ---- */
+  if (t < 1.4) {
+    const prog = easeOut(clamp(t / 0.95, 0, 1));
+    const fade = 1 - smoothstep(0.95, 1.35, t);
+    if (prog > 0 && fade > 0) {
+      const notch = heartPoint(0, kH, hx, hy);
+      const P = [[W * 0.055, H * 1.06], [W * 0.36, H * 0.94], [W * 0.66, H * 0.76], notch];
+      const B = s => {
+        const u = 1 - s;
+        return [
+          u * u * u * P[0][0] + 3 * u * u * s * P[1][0] + 3 * u * s * s * P[2][0] + s * s * s * P[3][0],
+          u * u * u * P[0][1] + 3 * u * u * s * P[1][1] + 3 * u * s * s * P[2][1] + s * s * s * P[3][1],
+        ];
+      };
+      const Tan = s => {
+        const u = 1 - s;
+        return [
+          3 * u * u * (P[1][0] - P[0][0]) + 6 * u * s * (P[2][0] - P[1][0]) + 3 * s * s * (P[3][0] - P[2][0]),
+          3 * u * u * (P[1][1] - P[0][1]) + 6 * u * s * (P[2][1] - P[1][1]) + 3 * s * s * (P[3][1] - P[2][1]),
+        ];
+      };
+      const offs = [0, 5, -5], cols = ['#ffffff', theme.ribbon[0], theme.ribbon[1]];
+      for (let k = 0; k < 3; k++) {
+        const off = offs[k] * sc;
+        const s0 = Math.max(0, prog - 0.6), s1 = prog, N = 26;
+        const arr = [];
+        for (let j = 0; j <= N; j++) {
+          const s = lerp(s0, s1, j / N);
+          const b = B(s), tn = Tan(s);
+          const tl = Math.hypot(tn[0], tn[1]) || 1;
+          arr.push([b[0] - tn[1] / tl * off, b[1] + tn[0] / tl * off]);
+        }
+        const g = ctx.createLinearGradient(arr[0][0], arr[0][1], arr[N][0], arr[N][1]);
+        g.addColorStop(0, rgba(cols[k], 0));
+        g.addColorStop(0.7, rgba(cols[k], 0.45));
+        g.addColorStop(1, rgba(cols[k], 0.9));
+        ctx.beginPath(); ctx.moveTo(arr[0][0], arr[0][1]);
+        for (let j = 1; j <= N; j++) ctx.lineTo(arr[j][0], arr[j][1]);
+        ctx.strokeStyle = cols[k];
+        ctx.globalAlpha = fade * 0.15;
+        ctx.lineWidth = Math.max(1.6, 8.0 * sc) * (k === 0 ? 1 : 0.82);
+        ctx.stroke();
+        ctx.strokeStyle = g;
+        ctx.globalAlpha = fade * (k === 0 ? 0.9 : 0.6);
+        ctx.lineWidth = Math.max(0.9, 2.0 * sc) * (k === 0 ? 1.15 : 0.85);
+        ctx.stroke();
+        for (let j = 0; j < 20; j++) {
+          const f = (j + 0.5) / 20;
+          const s = lerp(s0, s1, f);
+          const b = B(s), tn = Tan(s);
+          const tl = Math.hypot(tn[0], tn[1]) || 1;
+          const jit = Math.sin(j * 12.9898 + k * 4.1) * 5 * sc;
+          const x = b[0] - tn[1] / tl * (off + jit), y = b[1] + tn[0] / tl * (off + jit);
+          ctx.globalAlpha = fade * Math.pow(f, 2.2) * 0.8 * (0.5 + 0.5 * Math.sin(t * 8 + j * 2.3 + k));
+          const d = (2.0 + 1.9 * (j % 3)) * sc;
+          ctx.drawImage(Sprites[k === 2 ? 0 : 1 + k], x - d / 2, y - d / 2, d, d);
+        }
+      }
+      const hp0 = B(prog);
+      const fs = clamp(H * 0.26, 130, 300) * (0.94 + 0.06 * Math.sin(t * 8));
+      ctx.globalAlpha = fade;
+      ctx.drawImage(FlareStar, hp0[0] - fs / 2, hp0[1] - fs / 2, fs, fs);
+      const hd = 46 * sc;
+      ctx.drawImage(Sprites[0], hp0[0] - hd / 2, hp0[1] - hd / 2, hd, hd);
     }
   }
-  const hp = B(prog);
-  const fs = clamp(H * 0.32, 150, 340) * (0.94 + 0.06 * Math.sin(t * 8));
-  ctx.globalAlpha = fade;
-  ctx.drawImage(FlareStar, hp[0] - fs / 2, hp[1] - fs / 2, fs, fs);
-  const hd = 54 * sc;
-  ctx.drawImage(Sprites[0], hp[0] - hd / 2, hp[1] - hd / 2, hd, hd);
+
+  /* ---- 1.0–2.5s 画出爱心；2.5–2.9 停住发光；2.9–3.3 淡出 ---- */
+  const startH = 0.98, drawDur = 1.5;
+  const hp = easeInOut(clamp((t - startH) / drawDur, 0, 1));
+  const theta = hp * TAU;
+  const done = t >= startH + drawDur;
+  const fadeOut = 1 - smoothstep(2.9, 3.3, t);
+  if (fadeOut <= 0.001 || theta <= 0.01) return;
+  const glow = done ? 0.72 + 0.28 * Math.sin((t - startH - drawDur) * 6.5) : 1;
+  const offs = [0, 5, -5], cols = ['#ffffff', theme.ribbon[0], theme.ribbon[1]];
+
+  const strokeHeart = (aStart, aEnd, N, useGrad, alphaMul) => {
+    for (let k = 0; k < 3; k++) {
+      const off = offs[k] * sc * 0.95;
+      const arr = [];
+      for (let j = 0; j <= N; j++) {
+        const a = lerp(aStart, aEnd, j / N);
+        const b = heartPoint(a, kH, hx, hy), tn = heartTangent(a, kH);
+        const tl = Math.hypot(tn[0], tn[1]) || 1;
+        arr.push([b[0] - tn[1] / tl * off, b[1] + tn[0] / tl * off]);
+      }
+      ctx.beginPath(); ctx.moveTo(arr[0][0], arr[0][1]);
+      for (let j = 1; j <= N; j++) ctx.lineTo(arr[j][0], arr[j][1]);
+      ctx.strokeStyle = cols[k];
+      ctx.globalAlpha = fadeOut * glow * alphaMul * 0.14 * (k === 0 ? 1 : 0.8);
+      ctx.lineWidth = Math.max(1.6, 8.5 * sc) * (k === 0 ? 1 : 0.8);
+      ctx.stroke();
+      let style = cols[k];
+      if (useGrad) {
+        const g = ctx.createLinearGradient(arr[0][0], arr[0][1], arr[N][0], arr[N][1]);
+        g.addColorStop(0, rgba(cols[k], 0));
+        g.addColorStop(0.6, rgba(cols[k], 0.42));
+        g.addColorStop(1, rgba(cols[k], 0.9));
+        style = g;
+      }
+      ctx.strokeStyle = style;
+      ctx.globalAlpha = fadeOut * glow * alphaMul * (k === 0 ? 0.9 : 0.62);
+      ctx.lineWidth = Math.max(0.9, 2.0 * sc) * (k === 0 ? 1.15 : 0.9);
+      ctx.stroke();
+    }
+  };
+
+  // 已经画出的部分（保留在画面上）
+  strokeHeart(0, theta, Math.max(10, Math.ceil(theta / (TAU / 90))), false, 0.78);
+  // 头部最近一段亮带
+  if (!done) strokeHeart(Math.max(0, theta - 1.15), theta, 26, true, 0.9);
+
+  // 星点荧光粉
+  if (heartDust) {
+    for (const d of heartDust) {
+      if (d.a > theta) continue;
+      const b = heartPoint(d.a, kH, hx, hy), tn = heartTangent(d.a, kH);
+      const tl = Math.hypot(tn[0], tn[1]) || 1;
+      const x = b[0] - tn[1] / tl * d.off * sc, y = b[1] + tn[0] / tl * d.off * sc;
+      const tw = 0.5 + 0.5 * Math.sin(t * d.tws + d.ph);
+      const a = fadeOut * (0.22 + 0.68 * tw);
+      if (a <= 0.02) continue;
+      ctx.globalAlpha = Math.min(1, a);
+      if (d.big) {
+        const dd = d.size * 6.5 * sc * (0.8 + 0.3 * tw);
+        ctx.drawImage(FlareStar, x - dd / 2, y - dd / 2, dd, dd);
+      } else {
+        const dd = d.size * 2.6 * sc;
+        ctx.drawImage(Sprites[0], x - dd / 2, y - dd / 2, dd, dd);
+      }
+    }
+  }
+
+  // 心形尖底的大星芒（画到底之后一直闪到散开）
+  if (t > startH + drawDur * 0.5) {
+    const bp = heartPoint(Math.PI, kH, hx, hy);
+    const flashIn = smoothstep(startH + drawDur * 0.5, startH + drawDur * 0.7, t);
+    const pulse = 0.7 + 0.3 * Math.sin(t * 6.5);
+    const fs = clamp(H * 0.2, 110, 240) * (0.85 + 0.15 * pulse);
+    ctx.globalAlpha = clamp(fadeOut * flashIn, 0, 1);
+    ctx.drawImage(FlareStar, bp[0] - fs / 2, bp[1] - fs / 2, fs, fs);
+    const hd = 26 * sc;
+    ctx.drawImage(Sprites[0], bp[0] - hd / 2, bp[1] - hd / 2, hd, hd);
+  }
+
+  // 绘制中的头部星芒
+  if (!done) {
+    const hpPos = heartPoint(theta, kH, hx, hy);
+    const fs = clamp(H * 0.22, 120, 280) * (0.94 + 0.06 * Math.sin(t * 9));
+    ctx.globalAlpha = fadeOut * 0.95;
+    ctx.drawImage(FlareStar, hpPos[0] - fs / 2, hpPos[1] - fs / 2, fs, fs);
+  }
 }
 
 /* ============================================================
@@ -1601,12 +1775,13 @@ function render(t, dt) {
   drawDust(t);
   drawTextPoints(t);
   drawGalaxyFX(t);
+  drawWings(t);
   drawTree(t, dt);
   drawRibbons(t);
   drawLights(t, dt);
   drawTopStar(t);
   drawFireworks(t, wideP);
-  drawComet(t);
+  drawHeartIntro(t);
   drawHeart(t);
   drawSnow(t, wideP);
 
@@ -1727,6 +1902,8 @@ function init() {
   resize();
   initParticles();
   initGalaxyFX();
+  initHeartDust();
+  initWings();
 
   btnAuto.classList.toggle('active', autoRotate);
   btnAuto.setAttribute('aria-pressed', String(autoRotate));
