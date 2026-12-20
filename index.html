@@ -331,6 +331,7 @@ let theme = THEMES.ice;
 let bg = null, forest = null, auroraStrips = [];
 let stars = [], groundSparkles = [], textPts = [], flakes = [];
 let foliage = [], lights = [], glints = [], ribbons = [];
+let galStreaks = [], galSparks = [], galBokeh = [];
 
 let clock = 0, paused = false, lastTs = 0;
 let autoRotate = true, yawOffset = 0, pitchOffset = 0, zoomUser = 1;
@@ -474,6 +475,44 @@ function initParticles() {
     ribbons.push({
       pts, n: RN, color: theme.ribbon[i % theme.ribbon.length],
       sx: new Float32Array(RN), sy: new Float32Array(RN), ss: new Float32Array(RN),
+    });
+  }
+}
+
+/* 开场“星系爆散”特效数据：放射光丝 / 盘面闪星 / 前景光斑 */
+function initGalaxyFX() {
+  const rr = mulberry32(271828);
+  const nStreak = Math.round(170 * clamp(density, 0.6, 1.1));
+  galStreaks = [];
+  for (let i = 0; i < nStreak; i++) {
+    galStreaks.push({
+      ang: rr() * TAU,
+      spin: (rr() - 0.5) * 0.36,
+      r0f: 0.05 + rr() * 0.14,
+      r1f: 0.55 + Math.pow(rr(), 0.75) * 0.9,
+      birth: 2.95 + Math.pow(rr(), 0.8) * 1.6,
+      dur: 1.0 + rr() * 1.15,
+      w: 0.9 + rr() * 1.5,
+      tilt: 0.62 + rr() * 0.3,
+      warm: rr() < 0.16,
+      bright: 0.4 + rr() * 0.6,
+      spark: rr() < 0.35,
+    });
+  }
+  galSparks = [];
+  const nSpark = Math.round(30 * clamp(density, 0.55, 1.1));
+  for (let i = 0; i < nSpark; i++) {
+    galSparks.push({
+      r: 80 + rr() * 430, a0: rr() * TAU, sp: 0.22 + rr() * 0.5,
+      size: 10 + rr() * 16, ph: rr() * TAU, warm: rr() < 0.22,
+    });
+  }
+  galBokeh = [];
+  const nBokeh = Math.round(10 * clamp(density, 0.6, 1.1));
+  for (let i = 0; i < nBokeh; i++) {
+    galBokeh.push({
+      nx: rr(), ny: 0.06 + rr() * 0.68, d: 80 + rr() * 120,
+      a: 0.045 + rr() * 0.08, ph: rr() * TAU, warm: rr() < 0.2,
     });
   }
 }
@@ -698,9 +737,10 @@ function resize() {
    ============================================================ */
 function drawAurora(t) {
   ctx.globalCompositeOperation = 'lighter';
+  const boost = 1 + 0.32 * smoothstep(2.8, 3.6, t) * (1 - smoothstep(5.2, 6.4, t));
   for (const s of auroraStrips) {
     const off = (((t * s.speed) % W) + W) % W;
-    ctx.globalAlpha = s.alpha * (0.85 + 0.15 * Math.sin(t * 0.4 + s.ph));
+    ctx.globalAlpha = Math.min(1, s.alpha * boost * (0.85 + 0.15 * Math.sin(t * 0.4 + s.ph)));
     ctx.drawImage(s.canvas, -off, s.y, W * 2, s.h);
   }
 }
@@ -807,30 +847,121 @@ function repel(p, X, Y, k) {
   p.ox = ox; p.oy = oy;
 }
 
+/* 开场高光层：中心核光、放射光丝、闪烁星、前景光斑 */
+function drawGalaxyFX(t) {
+  const amt = smoothstep(2.9, 3.55, t) * (1 - smoothstep(4.95, 5.95, t));
+  if (amt <= 0.01) return;
+  const camK = focal / camDist;
+  const galPx = 430 * galaxyScale * camK * 1.05;
+  const k = clamp(galPx / 500, 0.45, 1.5);
+  const gx0 = cx, gy0 = cyc;
+
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 中心强光
+  const pulse = 0.86 + 0.14 * Math.sin(t * 5.4);
+  let d = galPx * 1.2;
+  ctx.globalAlpha = 0.28 * amt * pulse;
+  ctx.drawImage(Sprites[1], gx0 - d / 2, gy0 - d / 2, d, d);
+  ctx.globalAlpha = 0.5 * amt * pulse;
+  d = galPx * 0.32;
+  ctx.drawImage(Sprites[0], gx0 - d / 2, gy0 - d / 2, d, d);
+  ctx.globalAlpha = 0.22 * amt * pulse;
+  d = galPx * 0.8;
+  ctx.drawImage(FlareStar, gx0 - d / 2, gy0 - d / 2, d, d);
+
+  // 前景大光斑
+  for (const b of galBokeh) {
+    const bx = b.nx * W + Math.sin(t * 0.3 + b.ph) * 22;
+    const by = b.ny * H + Math.cos(t * 0.25 + b.ph) * 16;
+    ctx.globalAlpha = b.a * amt * (0.75 + 0.25 * Math.sin(t * 0.6 + b.ph));
+    const dd = b.d * k;
+    ctx.drawImage(Sprites[b.warm ? 3 : 1], bx - dd / 2, by - dd / 2, dd, dd);
+  }
+
+  // 放射状光丝（带尾巴 + 头部亮点）
+  ctx.lineCap = 'round';
+  const streakCount = Math.floor(galStreaks.length * (0.6 + 0.4 * quality));
+  for (let gi = 0; gi < streakCount; gi++) {
+    const s = galStreaks[gi];
+    const age = t - s.birth;
+    if (age <= 0 || age >= s.dur) continue;
+    const u = age / s.dur;
+    const e = easeOut(u);
+    const rad = galPx * lerp(s.r0f, s.r1f, e);
+    const ang = s.ang + t * s.spin;
+    const cs = Math.cos(ang), sn = Math.sin(ang);
+    const X = gx0 + cs * rad, Y = gy0 + sn * rad * s.tilt;
+    const tail = Math.min(galPx * 0.6, rad * (0.35 + 0.35 * e));
+    const BX = gx0 + cs * (rad - tail), BY = gy0 + sn * (rad - tail) * s.tilt;
+    const a = s.bright * amt * Math.min(1, u / 0.1) * (1 - u);
+    if (a <= 0.01) continue;
+    const col = s.warm ? theme.glow[3] : (s.spark ? theme.glow[0] : theme.glow[1]);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = s.w * k;
+    ctx.globalAlpha = Math.min(1, a);
+    ctx.beginPath(); ctx.moveTo(BX, BY); ctx.lineTo(X, Y); ctx.stroke();
+    if (s.spark) {
+      ctx.globalAlpha = Math.min(1, a * 1.1);
+      const hd = 5 * k * (0.8 + 0.4 * e);
+      ctx.drawImage(Sprites[0], X - hd / 2, Y - hd / 2, hd, hd);
+    }
+  }
+
+  // 星系盘面上的闪烁星
+  for (const sp of galSparks) {
+    const ang = sp.a0 + t * sp.sp;
+    const r = sp.r * galaxyScale;
+    const x = Math.cos(ang) * r, zr = Math.sin(ang) * r;
+    if (!project(x, -zr * 0.42, zr * 0.92, PR)) continue;
+    const tw = 0.55 + 0.45 * Math.sin(t * 1.8 + sp.ph);
+    ctx.globalAlpha = clamp(amt * tw * 0.95, 0, 1);
+    const dd = sp.size * (0.6 + 0.5 * k) * (0.85 + 0.2 * tw);
+    ctx.drawImage(sp.warm ? FlareGlint : FlareStar, PR.x - dd / 2, PR.y - dd / 2, dd, dd);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawGalaxyArcs(t) {
   const amt = smoothstep(2.9, 3.7, t) * (1 - smoothstep(5.3, 7.2, t));
   if (amt <= 0.01) return;
   ctx.globalCompositeOperation = 'lighter';
   const rings = [
-    { r: 170, sp: 0.5, k: 0 }, { r: 270, sp: 0.34, k: 1 },
-    { r: 360, sp: 0.24, k: 2 }, { r: 430, sp: 0.16, k: 3 },
+    { r: 150, sp: 0.55, k: 0, span: 2.2, segs: 2 },
+    { r: 235, sp: 0.40, k: 1, span: 2.7, segs: 2 },
+    { r: 320, sp: 0.30, k: 2, span: 2.1, segs: 2 },
+    { r: 400, sp: 0.22, k: 3, span: 3.0, segs: 2 },
+    { r: 465, sp: 0.15, k: 4, span: 1.8, segs: 2 },
   ];
-  const lw = 1.15 * clamp(focal / camDist, 0.6, 1.5);
+  const lw = 1.5 * clamp(focal / camDist, 0.6, 1.5);
   for (const ring of rings) {
     const rr = ring.r * galaxyScale;
-    for (let part = 0; part < 3; part++) {
-      const a0 = t * ring.sp + ring.k * 1.3 + part * 2.094;
+    for (let part = 0; part < ring.segs; part++) {
+      const a0 = t * ring.sp + ring.k * 1.3 + part * (TAU / ring.segs);
       ctx.beginPath();
-      let started = false;
-      for (let j = 0; j <= 18; j++) {
-        const aa = a0 + 1.35 * (j / 18);
+      let started = false, fx0 = 0, fy0 = 0, lx = 0, ly = 0;
+      const N = 30;
+      for (let j = 0; j <= N; j++) {
+        const aa = a0 + ring.span * (j / N);
         const x = Math.cos(aa) * rr, zr = Math.sin(aa) * rr;
         if (project(x, -zr * 0.42, zr * 0.92, PR)) {
-          if (!started) { ctx.moveTo(PR.x, PR.y); started = true; } else ctx.lineTo(PR.x, PR.y);
+          if (!started) { ctx.moveTo(PR.x, PR.y); started = true; fx0 = PR.x; fy0 = PR.y; }
+          else ctx.lineTo(PR.x, PR.y);
+          lx = PR.x; ly = PR.y;
         }
       }
-      ctx.strokeStyle = rgba(theme.glow[0], 0.4 * amt * (1 - part * 0.2));
-      ctx.lineWidth = lw * 1.25; ctx.stroke();
+      if (!started) continue;
+      const g = ctx.createLinearGradient(fx0, fy0, lx, ly);
+      const col = theme.glow[0];
+      g.addColorStop(0, rgba(col, 0));
+      g.addColorStop(0.3, rgba(col, 0.38 * amt));
+      g.addColorStop(0.7, rgba(col, 0.55 * amt));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.strokeStyle = g;
+      ctx.lineWidth = lw * 1.1; ctx.stroke();
+      ctx.globalAlpha = 0.85 * amt;
+      ctx.drawImage(Sprites[0], lx - 5, ly - 5, 10, 10);
+      ctx.globalAlpha = 1;
     }
   }
 }
@@ -999,6 +1130,10 @@ function drawRibbons(t) {
    fireworks
    ============================================================ */
 const BURSTS = [
+  { t: 3.02, x: 0.235, y: 0.33, n: 60, c: 1, seed: 211, s: 0.62 },
+  { t: 3.18, x: 0.80, y: 0.235, n: 45, c: 0, seed: 223, s: 0.52 },
+  { t: 3.55, x: 0.885, y: 0.50, n: 40, c: 1, seed: 227, s: 0.46 },
+  { t: 3.95, x: 0.115, y: 0.53, n: 40, c: 0, seed: 229, s: 0.50 },
   { t: 9.2, x: 0.24, y: 0.31, n: 90, c: 3, seed: 11 },
   { t: 9.35, x: 0.70, y: 0.30, n: 95, c: 3, seed: 23 },
   { t: 10.5, x: 0.94, y: 0.34, n: 55, c: 1, seed: 37 },
@@ -1020,6 +1155,7 @@ function drawFireworks(t, wideP) {
     const age = t - b.t;
     if (age < 0 || age > 2.4) return;
     const bx = b.x * W, by = b.y * H;
+    const R = R0 * (b.s || 1);
     const rnd = mulberry32(b.seed);
     for (let i = 0; i < b.n; i++) {
       const ang = rnd() * TAU, sp = 0.35 + rnd() * 0.75;
@@ -1030,13 +1166,13 @@ function drawFireworks(t, wideP) {
       if (age > life) continue;
       const denom = 1 - Math.exp(-life * 2.1);
       const fr = (1 - Math.exp(-age * 2.1)) / denom;
-      const ang2 = ang, dist = R0 * sp * fr;
+      const ang2 = ang, dist = R * sp * fr;
       const x = bx + Math.cos(ang2) * dist, y = by + Math.sin(ang2) * dist * 0.92 + 26 * age * age;
       const a = Math.pow(Math.max(0, 1 - age / life), 1.4) * (0.55 + 0.45 * Math.sin(age * 30 + twp));
       if (a <= 0.01) continue;
       const age2 = Math.max(0, age - 0.07);
       const fr2 = (1 - Math.exp(-age2 * 2.1)) / denom;
-      const tx = bx + Math.cos(ang2) * R0 * sp * fr2, ty = by + Math.sin(ang2) * R0 * sp * fr2 * 0.92 + 26 * age2 * age2;
+      const tx = bx + Math.cos(ang2) * R * sp * fr2, ty = by + Math.sin(ang2) * R * sp * fr2 * 0.92 + 26 * age2 * age2;
       ctx.globalAlpha = Math.min(1, a * 0.45);
       let d = sz * 2.0;
       ctx.drawImage(Sprites[colIdx], tx - d / 2, ty - d / 2, d, d);
@@ -1047,7 +1183,7 @@ function drawFireworks(t, wideP) {
     if (age < 0.28) {
       const fl = 1 - age / 0.28;
       ctx.globalAlpha = fl * 0.5;
-      const d = R0 * 1.3;
+      const d = R * 1.3;
       ctx.drawImage(Sprites[0], bx - d / 2, by - d / 2, d, d);
     }
   };
@@ -1134,16 +1270,16 @@ function drawComet(t) {
     for (let j = 1; j <= N; j++) ctx.lineTo(arr[j][0], arr[j][1]);
     ctx.globalAlpha = fade * (k === 0 ? 1 : 0.8);
     ctx.strokeStyle = cols[k];
-    ctx.lineWidth = Math.max(1.4, 6.5 * sc) * (k === 0 ? 1 : 0.8);
-    ctx.globalAlpha = fade * 0.14;
+    ctx.lineWidth = Math.max(1.6, 8.0 * sc) * (k === 0 ? 1 : 0.82);
+    ctx.globalAlpha = fade * 0.16;
     ctx.stroke();
-    ctx.globalAlpha = fade * (k === 0 ? 0.85 : 0.55);
+    ctx.globalAlpha = fade * (k === 0 ? 0.9 : 0.6);
     ctx.strokeStyle = g;
-    ctx.lineWidth = Math.max(0.8, 1.7 * sc) * (k === 0 ? 1.15 : 0.85);
+    ctx.lineWidth = Math.max(0.9, 2.0 * sc) * (k === 0 ? 1.15 : 0.85);
     ctx.stroke();
 
-    for (let j = 0; j < 16; j++) {
-      const f = (j + 0.5) / 16;
+    for (let j = 0; j < 22; j++) {
+      const f = (j + 0.5) / 22;
       const s = lerp(s0, s1, f);
       const b = B(s), tn = Tan(s);
       const tl = Math.hypot(tn[0], tn[1]) || 1;
@@ -1151,16 +1287,16 @@ function drawComet(t) {
       const jit = Math.sin(j * 12.9898 + k * 4.1) * 5 * sc;
       const x = b[0] + nx * (off + jit), y = b[1] + ny * (off + jit);
       const tw = 0.5 + 0.5 * Math.sin(t * 8 + j * 2.3 + k);
-      ctx.globalAlpha = fade * Math.pow(f, 2.2) * 0.75 * tw;
-      const d = (1.8 + 1.6 * (j % 3)) * sc;
+      ctx.globalAlpha = fade * Math.pow(f, 2.2) * 0.85 * tw;
+      const d = (2.0 + 1.9 * (j % 3)) * sc;
       ctx.drawImage(Sprites[k === 2 ? 0 : 1 + k], x - d / 2, y - d / 2, d, d);
     }
   }
   const hp = B(prog);
-  const fs = clamp(H * 0.28, 130, 320) * (0.94 + 0.06 * Math.sin(t * 8));
+  const fs = clamp(H * 0.32, 150, 340) * (0.94 + 0.06 * Math.sin(t * 8));
   ctx.globalAlpha = fade;
   ctx.drawImage(FlareStar, hp[0] - fs / 2, hp[1] - fs / 2, fs, fs);
-  const hd = 46 * sc;
+  const hd = 54 * sc;
   ctx.drawImage(Sprites[0], hp[0] - hd / 2, hp[1] - hd / 2, hd, hd);
 }
 
@@ -1464,6 +1600,7 @@ function render(t, dt) {
   drawBaseGlow(t);
   drawDust(t);
   drawTextPoints(t);
+  drawGalaxyFX(t);
   drawTree(t, dt);
   drawRibbons(t);
   drawLights(t, dt);
@@ -1488,10 +1625,10 @@ function frame(ts) {
   render(clock, dt);
 
   perfAcc += dt; perfFrames++;
-  if (perfAcc > 1.2) {
+  if (perfAcc > 0.9) {
     const avg = perfAcc / perfFrames;
-    if (avg > 0.027 && quality > 0.5) quality = Math.max(0.5, quality * 0.82);
-    else if (avg < 0.019 && quality < 1) quality = Math.min(1, quality + 0.05);
+    if (avg > 0.0255 && quality > 0.45) quality = Math.max(0.45, quality * 0.84);
+    else if (avg < 0.018 && quality < 1) quality = Math.min(1, quality + 0.05);
     perfAcc = 0; perfFrames = 0;
   }
 }
@@ -1589,6 +1726,7 @@ function init() {
 
   resize();
   initParticles();
+  initGalaxyFX();
 
   btnAuto.classList.toggle('active', autoRotate);
   btnAuto.setAttribute('aria-pressed', String(autoRotate));
