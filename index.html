@@ -1313,19 +1313,32 @@ const Music = (() => {
     [F, 1], [F, 1], [F, 1], [F, 1], [F, 1], [E, 1], [E, 1], [E, 1], [G, 1], [G, 1], [F, 1], [D, 1], [C, 4],
   ];
   const SPB = 60 / 132;
-  let ac = null, master = null, bus = null, timer = null, playing = false;
+  let ac = null, master = null, bus = null, timer = null, on = false;
 
   function ensure() {
-    if (ac) return;
+    if (ac) return true;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) { playing = false; return; }
-    ac = new AC();
-    master = ac.createGain(); master.gain.value = 0.13;
-    master.connect(ac.destination);
-    const delay = ac.createDelay(0.8); delay.delayTime.value = 0.27;
-    const fb = ac.createGain(); fb.gain.value = 0.3;
-    const wet = ac.createGain(); wet.gain.value = 0.36;
-    master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(ac.destination);
+    if (!AC) return false;
+    try {
+      ac = new AC();
+      // iOS Safari 16.4+：按“媒体播放”处理，iPhone 侧边静音键不会把网页音乐静音
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      master = ac.createGain(); master.gain.value = 0.2;
+      master.connect(ac.destination);
+      const delay = ac.createDelay(0.8); delay.delayTime.value = 0.27;
+      const fb = ac.createGain(); fb.gain.value = 0.3;
+      const wet = ac.createGain(); wet.gain.value = 0.35;
+      master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(ac.destination);
+    } catch (e) { ac = null; master = null; return false; }
+    return true;
+  }
+  function unlock() {
+    // 在点击手势里播一个 1 帧静音 buffer，唤醒部分移动浏览器的音频输出
+    try {
+      const b = ac.createBuffer(1, 1, 22050);
+      const s = ac.createBufferSource();
+      s.buffer = b; s.connect(ac.destination); s.start(0);
+    } catch (e) {}
   }
   function note(t, midi, dur) {
     if (!bus) return;
@@ -1349,32 +1362,53 @@ const Music = (() => {
     o3.connect(g3); g3.connect(bus); o3.start(t); o3.stop(t + 0.4);
   }
   function scheduleLoop(startTime) {
-    if (!playing) return;
-    if (!bus) { bus = ac.createGain(); bus.gain.value = 1; bus.connect(master); }
+    if (!on || !ac) return;
     let t = startTime;
     for (const [m, b] of seq) { note(t, m, b * SPB); t += b * SPB; }
     const wait = Math.max(100, (t - ac.currentTime - 0.25) * 1000);
     timer = setTimeout(() => scheduleLoop(t + 0.02), wait);
   }
-  function start() {
-    ensure(); if (!ac) return;
-    if (ac.state === 'suspended') ac.resume();
-    if (playing) return;
-    playing = true;
+  function beginPlayback() {
+    if (!on || !ac || bus) return;
+    bus = ac.createGain(); bus.gain.value = 1; bus.connect(master);
     scheduleLoop(ac.currentTime + 0.12);
   }
+  function resumeContext() {
+    if (!on || !ac || bus) return;
+    if (ac.state === 'running') { beginPlayback(); return; }
+    try {
+      const p = ac.resume();
+      if (p && p.then) p.then(beginPlayback).catch(() => {});
+      else beginPlayback();
+    } catch (e) {}
+    // 有些内置浏览器 resume() 的 Promise 不回 resolve，兜底再试一次
+    setTimeout(() => { if (on && ac && !bus && ac.state === 'running') beginPlayback(); }, 350);
+  }
+  function start() {
+    if (on) return;
+    if (!ensure()) return;
+    on = true;
+    unlock();
+    resumeContext();
+  }
   function stop() {
-    if (!playing) return;
-    playing = false;
+    if (!on) return;
+    on = false;
     if (timer) { clearTimeout(timer); timer = null; }
-    if (bus) {
+    if (bus && ac) {
       const old = bus; bus = null;
-      old.gain.cancelScheduledValues(ac.currentTime);
-      old.gain.setTargetAtTime(0, ac.currentTime, 0.1);
-      setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 700);
+      try {
+        old.gain.cancelScheduledValues(ac.currentTime);
+        old.gain.setTargetAtTime(0, ac.currentTime, 0.1);
+      } catch (e) {}
+      setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 800);
     }
   }
-  return { toggle() { playing ? stop() : start(); return playing; }, get playing() { return playing; } };
+  return {
+    toggle() { on ? stop() : start(); return on; },
+    nudge() { if (on) resumeContext(); },
+    get playing() { return on; },
+  };
 })();
 
 /* ============================================================
@@ -1515,7 +1549,13 @@ function bindEvents() {
   });
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', onResize);
-  document.addEventListener('visibilitychange', () => { lastTs = 0; });
+  document.addEventListener('visibilitychange', () => {
+    lastTs = 0;
+    if (!document.hidden) Music.nudge();
+  });
+  // 如果音乐已开但手机浏览器把音频挂起，下一次触摸/点击时再唤醒
+  window.addEventListener('pointerdown', () => Music.nudge(), true);
+  window.addEventListener('touchstart', () => Music.nudge(), { passive: true, capture: true });
 }
 
 function replay() {
