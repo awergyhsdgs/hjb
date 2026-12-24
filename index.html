@@ -277,7 +277,7 @@ const qs = new URLSearchParams(location.search);
 const hs = location.hash && location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : new URLSearchParams();
 const pickParam = (k, d) => (hs.get(k) || qs.get(k) || d);
 const TO = (pickParam('to', '最特别的你') || '').trim().slice(0, 20) || '最特别的你';
-const FROM = (pickParam('from', 'hjb') || '').trim().slice(0, 20);
+const FROM = (pickParam('from', '') || '').trim().slice(0, 20);
 const MSG = (pickParam('msg', 'Merry Christmas') || '').trim().slice(0, 32) || 'Merry Christmas';
 const YEAR = (pickParam('year', '2026') || '2026').replace(/[^0-9]/g, '').slice(0, 4) || '2026';
 const THEME_START = pickParam('theme', '0');
