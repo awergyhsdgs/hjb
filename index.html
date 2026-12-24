@@ -6,6 +6,16 @@
 <meta name="theme-color" content="#02060e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
 <title>HJB · 圣诞星河</title>
+<meta name="description" content="点开礼盒，长出一棵极光圣诞树。原生 WebGL2 写的交互式圣诞贺卡，可定制署名，开源、单文件、零依赖。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="HJB · 圣诞星河 — 极光粒子圣诞树">
+<meta property="og:description" content="点开礼盒，长出一棵极光圣诞树。原生 WebGL2 交互式圣诞贺卡，可定制署名，单文件、零依赖。">
+<meta property="og:image" content="https://awergyhsdgs.github.io/hjb/docs/preview.jpg">
+<meta property="og:url" content="https://awergyhsdgs.github.io/hjb/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HJB · 圣诞星河 — 极光粒子圣诞树">
+<meta name="twitter:description" content="拆开礼盒，点亮一棵极光圣诞树。可定制祝福链接，开源、单文件、零依赖。">
+<meta name="twitter:image" content="https://awergyhsdgs.github.io/hjb/docs/preview.jpg">
 <style>
   :root{
     --ink:#e8f3ff;
@@ -205,6 +215,35 @@
     .tbtn{flex-direction:row;font-size:10px;gap:4px}
     .toolbar{bottom:5px}
   }
+  /* ---- share / customize modal + GitHub star ---- */
+  .tbtn{text-decoration:none}
+  .hjb-modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,16,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .hjb-modal[hidden]{display:none}
+  .hjb-modal-card{position:relative;width:min(92vw,420px);max-height:92vh;overflow:auto;padding:26px 24px 20px;border-radius:20px;border:1px solid #cfe3ff2e;background:linear-gradient(160deg,#0b1c36f2,#061126f2);box-shadow:0 24px 80px #000a,inset 0 1px 0 #ffffff20;color:#e8f1ff}
+  .hjb-modal-card h2{margin:0 0 6px;font:600 20px/1.3 Georgia,"Songti SC","STSong",serif;letter-spacing:.06em;color:#fff3d8}
+  .hjb-modal-sub{margin:0 0 16px;font-size:12px;line-height:1.7;color:#bcd2ee;letter-spacing:.04em}
+  .hjb-modal-x{position:absolute;right:12px;top:10px;appearance:none;border:0;background:none;color:#b9d0ec;font-size:20px;line-height:1;cursor:pointer;padding:8px}
+  .hjb-modal-x:hover{color:#fff}
+  .hjb-field{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px;margin:0 0 10px;font-size:12.5px;color:#cfe0f4;letter-spacing:.08em}
+  .hjb-field input,.hjb-field select{width:100%;appearance:none;border:1px solid #b8d4ff2b;border-radius:10px;background:#04101fba;color:#fff;font:13px/1.4 "Microsoft YaHei","PingFang SC",sans-serif;padding:9px 11px;outline:none}
+  .hjb-field input:focus,.hjb-field select:focus{border-color:#8fe3ff99;box-shadow:0 0 0 3px #8fe3ff1f}
+  .hjb-field select{background-image:linear-gradient(45deg,transparent 50%,#9fb8d6 50%),linear-gradient(135deg,#9fb8d6 50%,transparent 50%);background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px;cursor:pointer}
+  .hjb-modal-actions{display:flex;gap:10px;margin-top:16px}
+  .hjb-primary,.hjb-secondary{flex:1;appearance:none;cursor:pointer;border-radius:999px;padding:11px 12px;font:600 13px/1 "Microsoft YaHei","PingFang SC",sans-serif;letter-spacing:.06em;transition:.2s}
+  .hjb-primary{border:1px solid #ffe2aa80;background:linear-gradient(135deg,#8a6a2f,#c79a4a);color:#fff9ec;box-shadow:0 6px 24px #0007}
+  .hjb-primary:hover{filter:brightness(1.1)}
+  .hjb-secondary{border:1px solid #b8d4ff40;background:#ffffff0c;color:#e3eeff}
+  .hjb-secondary:hover{background:#ffffff1a}
+  .hjb-modal-msg{min-height:18px;margin:10px 0 0;font-size:12px;color:#9de6bf;letter-spacing:.04em;text-align:center}
+  .hjb-modal-note{margin:10px 0 0;font-size:11.5px;color:#a9c0de;line-height:1.7;text-align:center}
+  .hjb-modal-note a{color:#ffe2aa;text-decoration:none}
+  @media (max-width:760px){
+    .toolbar{width:min(96vw,470px)}
+    .tbtn{padding:6px 1px;font-size:9.5px;letter-spacing:.02em}
+    #btnStar span:last-child{display:none}
+    .hjb-modal-card{padding:22px 18px 16px}
+    .hjb-field{grid-template-columns:50px 1fr;gap:8px}
+  }
 </style>
 </head>
 <body>
@@ -243,7 +282,28 @@
   <button class="tbtn on" id="btnSound" type="button" title="八音盒音乐 开/关"><span class="ic">♪</span><span>音乐</span></button>
   <button class="tbtn" id="btnReplay" type="button" title="重新观看开场"><span class="ic">↻</span><span>重播</span></button>
   <button class="tbtn" id="btnFull" type="button" title="全屏"><span class="ic">⛶</span><span>全屏</span></button>
+  <button class="tbtn" id="btnShare" type="button" title="定制祝福 / 生成分享链接"><span class="ic">✎</span><span>定制</span></button>
+  <a class="tbtn" id="btnStar" href="https://github.com/awergyhsdgs/hjb" target="_blank" rel="noopener" title="GitHub 仓库，欢迎 Star"><span class="ic">★</span><span>GitHub</span></a>
 </nav>
+
+<div class="hjb-modal" id="shareModal" hidden>
+  <div class="hjb-modal-card" role="dialog" aria-modal="true" aria-labelledby="hjbShareTitle">
+    <button class="hjb-modal-x" id="shareClose" type="button" aria-label="关闭">✕</button>
+    <h2 id="hjbShareTitle">定制你的圣诞祝福</h2>
+    <p class="hjb-modal-sub">填好后生成专属链接，发给 TA 就能看到你的署名与年份星阵。</p>
+    <label class="hjb-field"><span>送给</span><input id="shareTo" maxlength="20" placeholder="最特别的你"></label>
+    <label class="hjb-field"><span>来自</span><input id="shareFrom" maxlength="20" placeholder="hjb"></label>
+    <label class="hjb-field"><span>年份</span><input id="shareYear" maxlength="4" inputmode="numeric" placeholder="2026"></label>
+    <label class="hjb-field"><span>祝福语</span><input id="shareMsg" maxlength="32" placeholder="Merry Christmas"></label>
+    <label class="hjb-field"><span>主题</span><select id="shareTheme"><option value="0">极光青</option><option value="1">玫瑰粉</option><option value="2">流金</option></select></label>
+    <div class="hjb-modal-actions">
+      <button class="hjb-primary" id="shareCopy" type="button">复制专属链接</button>
+      <button class="hjb-secondary" id="shareOpen" type="button">打开预览</button>
+    </div>
+    <p class="hjb-modal-msg" id="shareStatus"></p>
+    <p class="hjb-modal-note">喜欢这个页面？去 GitHub 点个 ⭐：<a href="https://github.com/awergyhsdgs/hjb" target="_blank" rel="noopener">awergyhsdgs/hjb</a></p>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status"></div>
 
@@ -2154,6 +2214,67 @@ window.HJB = {
   get lit() { return lit; },
   get litTime() { return litT; },
 };
+})();
+</script>
+<script>
+(() => {
+'use strict';
+const q = new URLSearchParams(location.search);
+const h = location.hash && location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : new URLSearchParams();
+const getParam = (k, d = '') => h.get(k) || q.get(k) || d;
+const modal = document.getElementById('shareModal');
+if (!modal) return;
+const $ = id => document.getElementById(id);
+const btnShare = $('btnShare'), btnClose = $('shareClose'), statusEl = $('shareStatus');
+const inputs = { to: $('shareTo'), from: $('shareFrom'), year: $('shareYear'), msg: $('shareMsg'), theme: $('shareTheme') };
+const themeIdxMap = { aurora: '0', ice: '0', rose: '1', pink: '1', gold: '2', warm: '2', '0': '0', '1': '1', '2': '2' };
+function openModal() {
+  statusEl.textContent = '';
+  inputs.to.value = getParam('to', '最特别的你');
+  inputs.from.value = getParam('from', '');
+  inputs.year.value = getParam('year', '2026');
+  inputs.msg.value = getParam('msg', 'Merry Christmas');
+  inputs.theme.value = themeIdxMap[getParam('theme', '0')] || '0';
+  modal.hidden = false;
+  setTimeout(() => { try { inputs.to.focus({ preventScroll: true }); inputs.to.select(); } catch (_) {} }, 40);
+}
+function closeModal() { modal.hidden = true; }
+function clean(s, max) { return String(s || '').trim().slice(0, max); }
+function buildUrl() {
+  const p = new URLSearchParams();
+  p.set('to', clean(inputs.to.value, 20) || '最特别的你');
+  const from = clean(inputs.from.value, 20);
+  if (from) p.set('from', from);
+  const year = clean(inputs.year.value, 4).replace(/[^0-9]/g, '') || '2026';
+  p.set('year', year);
+  p.set('msg', clean(inputs.msg.value, 32) || 'Merry Christmas');
+  const names = ['aurora', 'rose', 'gold'];
+  p.set('theme', names[Number(inputs.theme.value)] || 'aurora');
+  return location.origin + location.pathname + '?' + p.toString();
+}
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch (_) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove(); return ok;
+  } catch (_) { return false; }
+}
+btnShare && btnShare.addEventListener('click', openModal);
+btnClose && btnClose.addEventListener('click', closeModal);
+modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+$('shareCopy').addEventListener('click', async () => {
+  const url = buildUrl();
+  const ok = await copyText(url);
+  statusEl.textContent = ok ? '链接已复制，去发给 TA 吧 ✓' : '复制失败，请手动复制：' + url;
+});
+$('shareOpen').addEventListener('click', () => { window.open(buildUrl(), '_blank', 'noopener'); });
 })();
 </script>
 </body>
